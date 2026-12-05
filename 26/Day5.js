@@ -20,14 +20,9 @@ function addAllPossibilities(val, stepsLeft) {
 }
 
 function keepTryingAllPossibilities() {
-    let beforeSize = 0
-    while (reached.size > beforeSize) {
-        beforeSize = reached.size
-
-        for (const val of reached)
-            for (const butt of buttons)
-                reached.add(execButton(val, butt))
-    }
+    for (const val of reached)
+        for (const butt of buttons)
+            reached.add(execButton(val, butt))
 }
 
 
