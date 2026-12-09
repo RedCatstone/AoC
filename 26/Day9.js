@@ -142,47 +142,45 @@ F....L.....L.F.|....|..-..-.-..|...7.FJ..F-.L-........7.7L.#..J.7..JF-....|...-.
 `.split`\n`.filter(Boolean).map(row => row.split``)
 
 
-const rules = [
-    { top: true, bottom: true, result: '|'},
-    { left: true, right: true, result: '-'},
-    { top: true, left: true, result: 'J'},
-    { top: true, right: true, result: 'L'},
-    { bottom: true, left: true, result: '7'},
-    { bottom: true, right: true, result: 'F'},
-]
-
-const prices = {
-    '|': 2,
-    '-': 3,
-    'F': 5,
-    '7': 7,
-    'L': 11,
-    'J': 13,
+const shapes = {
+    '|': { top: true, bottom: true },
+    '-': { left: true, right: true },
+    'J': { top: true, left: true },
+    'L': { top: true, right: true },
+    '7': { bottom: true, left: true },
+    'F': { bottom: true, right: true },
 }
 
-function checkSpot(y, x) {
-    const spotConnections = {
-        top:    checkConnections(y-1, x, ['-', 'L', 'J'], ['|', 'F', '7']),
-        bottom: checkConnections(y+1, x, ['-', 'F', '7'], ['|', 'L', 'J']),
-        left:   checkConnections(y, x-1, ['|', '7', 'J'], ['-', 'F', 'L']),
-        right:  checkConnections(y, x+1, ['|', 'F', 'L'], ['-', '7', 'J']),
+function tryToResolveSpot(y, x, advanced) {
+    const directions = {
+        "top":    { coords: [y-1, x], noss: ['-', 'L', 'J'], yess: ['|', 'F', '7'] },
+        "bottom": { coords: [y+1, x], noss: ['-', 'F', '7'], yess: ['|', 'L', 'J'] },
+        "left":   { coords: [y, x-1], noss: ['|', '7', 'J'], yess: ['-', 'F', 'L'] },
+        "right":  { coords: [y, x+1], noss: ['|', 'F', 'L'], yess: ['-', '7', 'J'] }
+    };
+
+    for (const [dir, obj] of Object.entries(directions)) {
+        directions[dir].connection = checkConnections(...obj.coords, obj.noss, obj.yess)
     }
 
-    for (const rule of rules) {
-        if (
-        (
-               (!rule.top || spotConnections.top === 1)
-            && (!rule.bottom || spotConnections.bottom === 1)
-            && (!rule.left || spotConnections.left === 1)
-            && (!rule.right || spotConnections.right === 1)
-        ) || (
-               (rule.top || spotConnections.top === -1)
-            && (rule.bottom || spotConnections.bottom === -1)
-            && (rule.left || spotConnections.left === -1)
-            && (rule.right || spotConnections.right === -1)
-        )
-        ) {
-            board[y][x] = rule.result
+    if (advanced) {
+        for (const dir of Object.values(directions)) {
+            // if any dir has a connection, follow the path
+            if (dir.connection === 1) {
+                let dest = followPath(...dir.coords, y, x)
+
+                // after following the path, if it ended on another direction, mark it as not reachable (-1)
+                // no closed loops allowed
+                let foundDir = Object.values(directions).find(dir => dir.coords.every((x, i) => x === dest[i]));
+                if (foundDir) foundDir.connection = -1
+            }
+        }
+    }
+
+    for (const [char, shape] of Object.entries(shapes)) {
+        if (Object.keys(directions).every(dir => !shape[dir] || directions[dir].connection ===  1)
+        || Object.keys(directions) .every(dir =>  shape[dir] || directions[dir].connection === -1)) {
+            board[y][x] = char
             changed = true
         }
     }
@@ -196,7 +194,21 @@ function checkConnections(y, x, nos, yess) {
     return connection
 }
 
+function followPath(y, x, pastY, pastX) {
+    while (true) {
+        if (board[y][x] === '.') return [y, x]
+        let shape = shapes[board[y][x]];
+
+        if (shape.top         && pastY !== y-1) [y, pastY, pastX] = [y-1, y, x]
+        else if (shape.bottom && pastY !== y+1) [y, pastY, pastX] = [y+1, y, x]
+        else if (shape.left   && pastX !== x-1) [x, pastY, pastX] = [x-1, y, x]
+        else if (shape.right  && pastX !== x+1) [x, pastY, pastX] = [x+1, y, x]
+    }
+}
+
 function checkPrice() {
+    const prices = { '|': 2, '-': 3, 'F': 5, '7': 7, 'L': 11, 'J': 13 }
+
     let printTime = 0
     for (let y = 0; y < board.length; y++) {
         for (let x = 0; x < board[y].length; x++) {
@@ -209,15 +221,22 @@ function checkPrice() {
 
 
 let changed = true
-while (changed) {
-    changed = false
-    for (let y = 0; y < board.length; y++) {
-        for (let x = 0; x < board[y].length; x++) {
-            if (board[y][x] === '.') {
-                checkSpot(y, x)
+function keepCheckingAllSpots(advanced) {
+    changed = true
+    while (changed) {
+        changed = false
+        for (let y = 0; y < board.length; y++) {
+            for (let x = 0; x < board[y].length; x++) {
+                if (board[y][x] === '.') {
+                    tryToResolveSpot(y, x, advanced)
+                }
             }
         }
     }
 }
 
-console.log(board.map(row => row.join``).join`\n`, checkPrice())
+// const printBoard = () => console.log(board.map(row => row.join``).join`\n`)
+keepCheckingAllSpots();
+console.log("part_1", checkPrice())
+keepCheckingAllSpots(true);
+console.log("part_2", checkPrice())
