@@ -153,14 +153,14 @@ const shapes = {
 
 function tryToResolveSpot(y, x, advanced) {
     const directions = {
-        "top":    { coords: [y-1, x], noss: ['-', 'L', 'J'], yess: ['|', 'F', '7'] },
-        "bottom": { coords: [y+1, x], noss: ['-', 'F', '7'], yess: ['|', 'L', 'J'] },
-        "left":   { coords: [y, x-1], noss: ['|', '7', 'J'], yess: ['-', 'F', 'L'] },
-        "right":  { coords: [y, x+1], noss: ['|', 'F', 'L'], yess: ['-', '7', 'J'] }
+        top:    { coords: [y-1, x], opposite: 'bottom' },
+        bottom: { coords: [y+1, x], opposite: 'top'    },
+        left:   { coords: [y, x-1], opposite: 'right'  },
+        right:  { coords: [y, x+1], opposite: 'left'   }
     };
 
     for (const [dir, obj] of Object.entries(directions)) {
-        directions[dir].connection = checkConnections(...obj.coords, obj.noss, obj.yess)
+        directions[dir].connection = checkConnections(...obj.coords, obj.opposite)
     }
 
     if (advanced) {
@@ -186,12 +186,11 @@ function tryToResolveSpot(y, x, advanced) {
     }
 }
 
-function checkConnections(y, x, nos, yess) {
-    let connection
-    if ([undefined, '#', ...nos].includes(board[y]?.[x])) connection = -1 // no
-    else if (['.'].includes(board[y]?.[x]))               connection =  0 // uncertain
-    else if (['|', ...yess].includes(board[y]?.[x]))      connection =  1 // yes
-    return connection
+function checkConnections(y, x, from) {
+    const c = board[y]?.[x]
+    if (c === '.') return 0 // uncertain
+    if (!shapes[c]?.[from]) return -1 // no
+    return 1  // yes
 }
 
 function followPath(y, x, pastY, pastX) {
