@@ -1,12 +1,4 @@
 const regions = `
-###################
-#@#...#@....#@....#
-#.#.#.#.###.#.#####
-#...#.#.#.#.#.#...#
-#.#####.#.#.#.#.#.#
-#....S#...#S#...#S#
-###################
-
 #################################
 #@....#.#@......#@......#@......#
 #.###.#.#######.#.#######.#######
@@ -105,7 +97,7 @@ const regions = `
 `.split`\n\n`.map(reg => reg.split`\n`.filter(Boolean))
 
 
-function solveRobot(region, y, x) {
+function solveRobotPart1(region, y, x) {
     let pastCoords = new Set()
     let lastStep = new Set([coordsString(y, x)])
 
@@ -118,7 +110,7 @@ function solveRobot(region, y, x) {
             for (const [procY, procX] of [[y-1, x], [y+1, x], [y, x-1], [y, x+1]]) {
                 let c = region[procY]?.[procX]
                 if (c === 'S') return step
-                if (c === '.' && !pastCoords.has(coordsString(procY, procX))) {
+                if ((c === '.' || c === '@') && !pastCoords.has(coordsString(procY, procX))) {
                     thisStep.add(coordsString(procY, procX))
                 }
             }
@@ -138,7 +130,7 @@ for (const region of regions) {
     for (let y = 0; y < region.length; y++) {
         for (let x = 0; x < region[y].length; x++) {
             if (region[y][x] === '@') {
-                regionCost += solveRobot(region, y, x)
+                regionCost += solveRobotPart1(region, y, x)
             }
         }
     }
@@ -150,7 +142,12 @@ console.log("part_1", cost)
 
 
 
-function solveRegion(region) {
+
+
+
+
+
+function solveRegionPart2(region) {
     const startRobotCoords = []
     for (let y = 0; y < region.length; y++) {
         for (let x = 0; x < region[y].length; x++) {
@@ -158,14 +155,28 @@ function solveRegion(region) {
         }
     }
 
-    let allSteps = new Set()
-    let lastStep = new Set([robotsCanonical(startRobotCoords)])
+    // only needed for the cheese
+    const distToS = new Map();
+    for (let y = 0; y < region.length; y++) {
+        for (let x = 0; x < region[y].length; x++) {
+            let s = coordsString(y, x)
+            let c = region[y][x]
+            if (c === 'S') distToS.set(s, 0)
+            if (c === '@' || c === '.') distToS.set(s, solveRobotPart1(region, y, x))
+        }
+    }
 
-    for (let step = 1;; step++) {
-        let thisStep = new Set()
+    let processed = new Set([robotsCanonical(startRobotCoords)])
+    let step = 1;
+    let nextStepIndex = processed.size;
+    let index = 0;
 
-        for (const last of lastStep) {
-            let robotCoords = unRobotsCanonical(last)
+    for (const p of processed) {
+        let robotCoords = unRobotsCanonical(p)
+
+        if (processed.size < 7_000_000 || robotCoords.every(rob => 10 > distToS.get(coordsString(...rob)))) {
+            // mega cheese to get the answer, because i knew that i had to be close... lol
+            // if more than 7mil elements are in the set, only process positions that can finish in the next 10 steps
 
             for (const [dy, dx] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
                 let newRobotCoords = robotCoords.map(([robotY, robotX]) => {
@@ -175,19 +186,20 @@ function solveRegion(region) {
                         : [robotY, robotX]  // didn't move
                 })
 
-                let s = robotsCanonical(newRobotCoords)
-                if (!allSteps.has(s)) {
-                    thisStep.add(s)
-                    allSteps.add(s)
-                    let robotsFinished = newRobotCoords.reduce((tot, [y, x]) => tot + (region[y][x] === 'S'), 0)
-                    if (robotsFinished === robotCoords.length) return step
-                }
+                let robotsFinished = newRobotCoords.reduce((tot, [y, x]) => tot + (region[y][x] === 'S'), 0)
+                if (robotsFinished === robotCoords.length) return step
+
+                processed.add(robotsCanonical(newRobotCoords))
             }
         }
 
-        console.log("step:", step, allSteps.size)
-        if (!thisStep.size) throw new Error("no new ones :(")
-        lastStep = thisStep
+        index += 1
+        if (index >= nextStepIndex) {
+            step += 1
+            if (nextStepIndex === processed.size) throw new Error("no new ones :(")
+            nextStepIndex = processed.size
+            console.log("step:", step, processed.size)
+        }
     }
 }
 
@@ -208,6 +220,10 @@ const unRobotsCanonical = s => s.split`@`.map(rob => rob.split`,`.map(Number))
 
 let cost2 = 1
 for (const region of regions) {
-    cost2 *= solveRegion(region)
+    let regionCost = solveRegionPart2(region)
+    console.log(regionCost, cost)
+    cost2 *= regionCost
 }
+
+console.log("part_1", cost)
 console.log("part_2", cost2)
