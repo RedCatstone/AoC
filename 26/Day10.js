@@ -1,4 +1,12 @@
 const regions = `
+###################
+#@#...#@....#@....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....S#...#S#...#S#
+###################
+
 #################################
 #@....#.#@......#@......#@......#
 #.###.#.#######.#.#######.#######
@@ -137,5 +145,69 @@ for (const region of regions) {
     console.log(regionCost, cost)
     cost *= regionCost
 }
-
 console.log("part_1", cost)
+
+
+
+
+function solveRegion(region) {
+    const startRobotCoords = []
+    for (let y = 0; y < region.length; y++) {
+        for (let x = 0; x < region[y].length; x++) {
+            if (region[y][x] === '@') startRobotCoords.push([y, x])
+        }
+    }
+
+    let allSteps = new Set()
+    let lastStep = new Set([robotsCanonical(startRobotCoords)])
+
+    for (let step = 1;; step++) {
+        let thisStep = new Set()
+
+        for (const last of lastStep) {
+            let robotCoords = unRobotsCanonical(last)
+
+            for (const [dy, dx] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+                let newRobotCoords = robotCoords.map(([robotY, robotX]) => {
+                    let c = region[robotY + dy]?.[robotX + dx]
+                    return (c === '.' || c === 'S' || c === '@')
+                        ? [robotY + dy, robotX + dx]  // moved
+                        : [robotY, robotX]  // didn't move
+                })
+
+                let s = robotsCanonical(newRobotCoords)
+                if (!allSteps.has(s)) {
+                    thisStep.add(s)
+                    allSteps.add(s)
+                    let robotsFinished = newRobotCoords.reduce((tot, [y, x]) => tot + (region[y][x] === 'S'), 0)
+                    if (robotsFinished === robotCoords.length) return step
+                }
+            }
+        }
+
+        console.log("step:", step, allSteps.size)
+        if (!thisStep.size) throw new Error("no new ones :(")
+        lastStep = thisStep
+    }
+}
+
+const robotsCanonical = (robots) => robots.map(([y, x]) => `${y},${x}`).join`@`
+const unRobotsCanonical = s => s.split`@`.map(rob => rob.split`,`.map(Number))
+// const robotsCanonical = (robots, height, width) => robots.map(([y, x]) => y * width + x)
+//     .reduce((tot, x) => tot * height * width + x, 1)
+
+// const unRobotsCanonical = (id, height, width) => {
+//     let robots = []
+//     while (id !== 1) {
+//         let rob = id % (height * width);
+//         robots.push([Math.floor(rob / width), rob % width])
+//         id = Math.floor(id / (height * width))
+//     }
+//     return robots
+// }
+
+let cost2 = 1
+for (const region of regions) {
+    cost2 *= solveRegion(region)
+}
+console.log("part_2", cost2)
