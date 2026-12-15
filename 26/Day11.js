@@ -178,10 +178,7 @@ acc = acc + 15
 
 function runCodePart1(acc) {
     for (const [inst, cond] of input) {
-        if (!cond
-        || cond.startsWith('<') && acc < parseInt(cond.slice(1))
-        || cond.startsWith('>') && acc > parseInt(cond.slice(1))) {
-            // no condition or condition matched!
+        if (conditionMatches(cond, acc)) {
             if (inst.startsWith('acc +')) acc = acc + parseInt(inst.slice(5))
             else acc = parseInt(inst) - acc
         }
@@ -189,4 +186,36 @@ function runCodePart1(acc) {
     return acc
 }
 
+function conditionMatches(cond, n) {
+    return !cond
+    || cond.startsWith('<') && n < parseInt(cond.slice(1))
+    || cond.startsWith('>') && n > parseInt(cond.slice(1))
+}
+
+function getAnswersPart2(result) {
+    let answers = [result]
+    for (let i = input.length - 1; i >= 0; i--) {
+    // for (const [inst, cond] of [...input].reverse()) {
+        const [inst, cond] = input[i]
+        const newAnswers = []
+        for (const answer of answers) {
+            let accBefore
+            if (inst.startsWith('acc +')) accBefore = answer - parseInt(inst.slice(5))
+            else accBefore = parseInt(inst) - answer
+
+            if (!conditionMatches(cond, answer)) newAnswers.push(answer)
+            if (conditionMatches(cond, accBefore)) newAnswers.push(accBefore)
+        }
+        answers = [...new Set(newAnswers.sort())]
+        console.log(`length at step-${i}: ${answers.length}`)
+    }
+
+    for (const a of answers) {
+        if (runCodePart1(a) !== result) throw new Error(`wrong... running with ${a} => ${runCodePart1(a)}, expected: ${result}`)
+    }
+
+    return answers
+}
+
 console.log("part_1", runCodePart1(2026))
+console.log("part_2", getAnswersPart2(2026).length)
