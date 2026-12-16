@@ -185,37 +185,116 @@ function runCodePart1(acc) {
     }
     return acc
 }
-
 function conditionMatches(cond, n) {
     return !cond
     || cond.startsWith('<') && n < parseInt(cond.slice(1))
     || cond.startsWith('>') && n > parseInt(cond.slice(1))
 }
 
-function getAnswersPart2(result) {
-    let answers = [result]
-    for (let i = input.length - 1; i >= 0; i--) {
-    // for (const [inst, cond] of [...input].reverse()) {
-        const [inst, cond] = input[i]
-        const newAnswers = []
-        for (const answer of answers) {
-            let accBefore
-            if (inst.startsWith('acc +')) accBefore = answer - parseInt(inst.slice(5))
-            else accBefore = parseInt(inst) - answer
+function conditionMatchesRange(cond, s, e) {
+    if (!cond) return { start: s, end: e }
+    let num = parseInt(cond.slice(1));
+    if (cond.startsWith('<') && s < num) return { start: s, end: Math.min(e, num - 1) }
+    if (cond.startsWith('>') && e > num) return { start: Math.max(s, num + 1), end: e }
+}
 
-            if (!conditionMatches(cond, answer)) newAnswers.push(answer)
-            if (conditionMatches(cond, accBefore)) newAnswers.push(accBefore)
+function getAnswersPart2(result, verify) {
+    let answers = [{ start: result, end: result }]
+
+    for (const [inst, cond] of [...input].reverse()) {
+        const newAnswers = []
+
+        for (const { start, end } of answers) {
+            let accStartBefore, accEndBefore
+
+            if (inst.startsWith('acc +')) {
+                accStartBefore = start - parseInt(inst.slice(5))
+                accEndBefore = end - parseInt(inst.slice(5))
+            } else {
+                accStartBefore = parseInt(inst) - end
+                accEndBefore = parseInt(inst) - start
+            }
+
+            let firstRange = conditionMatchesRange(cond, accStartBefore, accEndBefore);
+            if (firstRange) addToRanges(newAnswers, firstRange);
+
+            let secondRange = conditionMatchesRange(cond, start, end);
+            let rangeDidntCover
+            if (!secondRange) rangeDidntCover = { start, end }
+            else if (secondRange.start > start) rangeDidntCover = { start, end: secondRange.start - 1 }
+            else if (secondRange.end < end) rangeDidntCover = { start: secondRange.end + 1, end }
+
+            if (rangeDidntCover) addToRanges(newAnswers, rangeDidntCover)
         }
-        answers = [...new Set(newAnswers.sort())]
-        console.log(`length at step-${i}: ${answers.length}`)
+        answers = newAnswers
     }
 
-    for (const a of answers) {
-        if (runCodePart1(a) !== result) throw new Error(`wrong... running with ${a} => ${runCodePart1(a)}, expected: ${result}`)
+    if (verify) {
+        for (const { start, end } of answers) {
+            for (let i = start; i <= end; i++) {
+                if (runCodePart1(i) !== result) throw new Error(`wrong... running with ${i} => ${runCodePart1(i)}, expected: ${result}`)
+            }
+        }
     }
 
     return answers
 }
 
+function addToRanges(rangeArr, { start: s, end: e }) {
+    let low = 0
+    let high = rangeArr.length - 1
+
+    while (low <= high) {
+        let mid = Math.floor((low + high) / 2)
+        let { start, end } = rangeArr[mid]
+        let added = false
+
+        // already added, do nothing
+        if (s >= start && e <= end) return
+
+        // expand existing ranges
+        if (s <= start - 1 && e >= start - 1) {
+            rangeArr[mid].start = s
+            added = true
+        }
+        if (s <= end + 1 && e >= end + 1) {
+            rangeArr[mid].end = e
+            added = true
+        }
+
+        // merge ranges after adding (if possible)
+        if (rangeArr[mid + 1]?.start - 1 <= rangeArr[mid].end) {
+            rangeArr[mid].end = rangeArr[mid + 1].end
+            rangeArr.splice(mid + 1, 1)
+        }
+        if (rangeArr[mid - 1]?.end + 1 >= rangeArr[mid].start) {
+            rangeArr[mid].start = rangeArr[mid - 1].start
+            rangeArr.splice(mid - 1, 1)
+        }
+
+        if (added) return
+
+        if (s > start) low = mid + 1
+        if (s < end) high = mid - 1
+    }
+
+    // add the new range
+    rangeArr.splice(low, 0, { start: s, end: e })
+}
+
 console.log("part_1", runCodePart1(2026))
-console.log("part_2", getAnswersPart2(2026).length)
+let answers = getAnswersPart2(2026);
+let amount = answers.reduce((tot, x) => tot + 1 + x.end - x.start, 0)
+console.log("part_2", amount)
+
+
+
+//  just to test ranges
+// let ranges = []
+// addToRanges(ranges, 1, 5)
+// addToRanges(ranges, 19, 21)
+// addToRanges(ranges, 15, 17)
+// addToRanges(ranges, 18, 18)
+// addToRanges(ranges, 13, 23)
+// addToRanges(ranges, 6, 12)
+// console.log(ranges)
