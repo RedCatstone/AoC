@@ -1681,31 +1681,6 @@ function calcDeployWalkingSteps(room, depth) {
 }
 
 
-
-void function calcDeployUntil(depth) {
-    for (let d = 1; d <= depth; d++) {
-        for (const [_, room] of rooms) {
-            room.walkingSteps[d] = calcDeployWalkingSteps(room.recursive, d)
-        }
-    }
-}(9)
-
-console.log(
-    "final answer:",
-    rooms.get("T")
-        .walkingSteps
-        .flatMap(x => x
-            .get("left")
-            .flatMap(x => x.get("right"))
-        ).map(x => x - 1)
-)
-
-
-
-
-
-
-
 class MinHeap {
     constructor() { this.heap = [] }
     get size() { return this.heap.length }
@@ -1736,3 +1711,23 @@ class MinHeap {
         return top;
     }
 }
+
+
+
+void function calcDeployUntil(depth) {
+    for (let d = 1; d <= depth; d++) {
+        for (const [_, room] of rooms) {
+            room.walkingSteps[d] = calcDeployWalkingSteps(room.recursive, d)
+        }
+    }
+}(9)
+
+console.log(
+    "final answer:",
+    rooms.get("T")
+        .walkingSteps
+        .flatMap(x => x
+            .get("left")
+            .flatMap(x => x.get("right"))
+        ).map(x => x - 1)
+)
